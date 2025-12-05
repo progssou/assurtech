@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+ 
+    <!-- ====================== LISTENER CONFIG ====================== -->
+    <http:listener-config name="HTTP_Listener_config">
+        <http:listener-connection host="localhost" port="8081"/>
+    </http:listener-config>
+ 
+    <!-- ====================== BACKEND CONFIGS ====================== -->
+    <http:request-config name="Clients_Request_Config">
+        <http:request-connection host="localhost" port="3030"/>
+    </http:request-config>
+    <http:request-config name="Contracts_Request_Config">
+        <http:request-connection host="localhost" port="4000"/>
+    </http:request-config>
+    <http:request-config name="Claims_Request_Config">
+        <http:request-connection host="localhost" port="4444"/>
+    </http:request-config>
+    <http:request-config name="Pricing_Request_Config">
+        <http:request-connection host="localhost" port="5000"/>
+    </http:request-config>
+ 
+    <!-- ====================== HEALTH CHECK ========================= -->
+      
+    <flow name="health-check-flow">
+        <http:listener path="/health" config-ref="HTTP_Listener_config"/>
+        <set-payload value="#[%dw 2.0&#10;output application/json&#10;---&#10;{&#10;    status: 'OK',&#10;    service: 'AssurTech API Gateway',&#10;    timestamp: now() as String {format: 'yyyy-MM-dd'}&#10;}]" mimeType="application/json" />
+    </flow>
+ 
+    <!-- ====================== 1) CLIENTS =========================== -->
+    <flow name="clients-flow">
+        <http:listener path="/api/clients" config-ref="HTTP_Listener_config">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+        </http:listener>
+        <set-variable variableName="httpMethod" value="#[attributes.method]"/>
+ 
+        <choice>
+            <when expression="#[vars.httpMethod == 'POST']">
+                <http:request method="POST" config-ref="Clients_Request_Config" path="/clients">
+                    <http:body>#[payload]</http:body>
+                    <http:headers>#[{"Content-Type": "application/json"}]</http:headers>
+                </http:request>
+                <set-variable variableName="httpStatus" value="#[attributes.statusCode]"/>
+                <set-variable variableName="outboundHeaders" value="#[attributes.headers]"/>
+            </when>
+            <when expression="#[vars.httpMethod == 'GET']">
+                <http:request method="GET" config-ref="Clients_Request_Config" path="/clients"/>
+                <set-variable variableName="httpStatus" value="#[attributes.statusCode]"/>
+                <set-variable variableName="outboundHeaders" value="#[attributes.headers]"/>
+            </when>
+            <otherwise>
+                <ee:transform>
+                    <ee:message>
+                        <ee:set-payload><![CDATA[#[{
+                            error: "Method Not Allowed",
+                            allowed: ["GET", "POST"]
+                        }]]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                        <ee:set-variable variableName="outboundHeaders">#[{Allow: "GET, POST"}]</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </otherwise>
+        </choice>
+    </flow>
+ 
+    <!-- ====================== 2) CONTRACTS ========================= -->
+    <flow name="contracts-flow">
+        <http:listener path="/api/contracts" config-ref="HTTP_Listener_config">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+        </http:listener>
+        <set-variable variableName="httpMethod" value="#[attributes.method]"/>
+ 
+        <choice>
+            <when expression="#[vars.httpMethod == 'POST']">
+                <http:request method="POST" config-ref="Contracts_Request_Config" path="/contracts">
+                    <http:body>#[payload]</http:body>
+                    <http:headers>#[{"Content-Type": "application/json"}]</http:headers>
+                </http:request>
+                <set-variable variableName="httpStatus" value="#[attributes.statusCode]"/>
+                <set-variable variableName="outboundHeaders" value="#[attributes.headers]"/>
+            </when>
+            <when expression="#[vars.httpMethod == 'GET']">
+                <http:request method="GET" config-ref="Contracts_Request_Config" path="/contracts"/>
+                <set-variable variableName="httpStatus" value="#[attributes.statusCode]"/>
+                <set-variable variableName="outboundHeaders" value="#[attributes.headers]"/>
+            </when>
+            <otherwise>
+                <ee:transform>
+                    <ee:message>
+                        <ee:set-payload><![CDATA[#[{
+                            error: "Method Not Allowed",
+                            allowed: ["GET", "POST"]
+                        }]]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                        <ee:set-variable variableName="outboundHeaders">#[{Allow: "GET, POST"}]</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </otherwise>
+        </choice>
+    </flow>
+ 
+    <!-- ====================== 3) CLAIMS ============================ -->
+    <flow name="claims-flow">
+        <http:listener path="/api/claims" config-ref="HTTP_Listener_config">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+        </http:listener>
+        <set-variable variableName="httpMethod" value="#[attributes.method]"/>
+ 
+        <choice>
+            <when expression="#[vars.httpMethod == 'POST']">
+                <http:request method="POST" config-ref="Claims_Request_Config" path="/claims">
+                    <http:body>#[payload]</http:body>
+                    <http:headers>#[{"Content-Type": "application/json"}]</http:headers>
+                </http:request>
+                <set-variable variableName="httpStatus" value="#[attributes.statusCode]"/>
+                <set-variable variableName="outboundHeaders" value="#[attributes.headers]"/>
+            </when>
+            <when expression="#[vars.httpMethod == 'GET']">
+                <http:request method="GET" config-ref="Claims_Request_Config" path="/claims"/>
+                <set-variable variableName="httpStatus" value="#[attributes.statusCode]"/>
+                <set-variable variableName="outboundHeaders" value="#[attributes.headers]"/>
+            </when>
+            <otherwise>
+                <ee:transform>
+                    <ee:message>
+                        <ee:set-payload><![CDATA[#[{
+                            error: "Method Not Allowed",
+                            allowed: ["GET", "POST"]
+                        }]]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                        <ee:set-variable variableName="outboundHeaders">#[{Allow: "GET, POST"}]</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </otherwise>
+        </choice>
+    </flow>
+ 
+    <!-- ====================== 4) PRICING (GraphQL) ================ -->
+    <flow name="pricing-flow">
+        <http:listener path="/api/pricing" config-ref="HTTP_Listener_config">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+        </http:listener>
+        <set-variable variableName="httpMethod" value="#[attributes.method]"/>
+ 
+        <choice>
+            <when expression="#[vars.httpMethod == 'POST']">
+                <http:request method="POST" config-ref="Pricing_Request_Config" path="/graphql">
+                    <http:body>#[payload]</http:body>
+                    <http:headers>#[{"Content-Type": "application/json"}]</http:headers>
+                </http:request>
+                <set-variable variableName="httpStatus" value="#[attributes.statusCode]"/>
+                <set-variable variableName="outboundHeaders" value="#[attributes.headers]"/>
+            </when>
+            <otherwise>
+                <ee:transform>
+                    <ee:message>
+                        <ee:set-payload><![CDATA[#[{
+                            error: "Method Not Allowed",
+                            message: "Only POST is accepted on /api/pricing"
+                        }]]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                        <ee:set-variable variableName="outboundHeaders">#[{Allow: "POST"}]</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </otherwise>
+        </choice>
+    </flow>
+ 
+</mule>

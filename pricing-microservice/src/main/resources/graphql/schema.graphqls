@@ -1,0 +1,7 @@
+type Query {
+    pricing(age: Int!, type: String!, bonus: Int!): PricingResult
+}
+
+type PricingResult {
+    prime: Float
+}
